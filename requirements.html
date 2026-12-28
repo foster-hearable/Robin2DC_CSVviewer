@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>指示内容の整理</title>
+<style>
+body{font-family:-apple-system,"Hiragino Sans",sans-serif;max-width:860px;margin:24px auto;padding:0 16px;line-height:1.7;color:#222}
+h1{font-size:22px}h2{font-size:17px;border-bottom:1px solid #ccc;padding-bottom:2px;margin-top:28px}
+code{background:#eee;padding:0 4px}
+</style>
+</head>
+<body>
+<h1>指示内容の整理</h1>
+<p>prompt.txt の指示を、コード生成の前提として整理したものです。</p>
+
+<h2>1. 全体</h2>
+<ul>
+<li>ヒアラブルデバイス (RN002-TW) のアプリで取得したセンサーデータを表示する Web アプリを作成する。</li>
+<li>ライブラリ、画像などのコンテンツはすべてローカルに配置する（外部通信なし）。</li>
+<li>生成ファイルは <code>./html/index.html</code> をルートとして <code>html</code> フォルダ以下に保存する。</li>
+<li>操作方法を Markdown 形式で記載した README.md を作成する。</li>
+<li>index.html の最下部に「For more information, see GitHub !」と表記し、「GitHub」の文字列に <code>https://github.com/foster-hearable/Robin2DC_CSVviewer</code> へのリンクを設定する。</li>
+<li>この Web アプリを PWA としてインストールできるようにする（Web App Manifest、Service Worker、アイコンをすべてローカルに配置し、オフラインでも起動できるようにする）。</li>
+<li>コードと Page を GitHub で公開するため、MIT ライセンスに従ってコードを生成する（LICENSE ファイルと、各コードファイルのライセンス表記を含める）。</li>
+<li>指示内容を整理した html を保存する。このファイルへのリンクは不要。</li>
+</ul>
+
+<h2>2. ヘッダーセクション</h2>
+<p>データ表示セクションをスクロールしても、ヘッダーの表示は継続する。次を配置する。</p>
+<ul>
+<li>ファイルのアップロードボタン。</li>
+<li>時間軸の拡大・縮小ボタン、拡大・縮小した領域の表示を選ぶスライダー。操作は全段に反映し、同じ時間範囲を表示する。</li>
+<li>最大の表示時間は 10 時間。</li>
+</ul>
+
+<h2>3. データ表示セクション</h2>
+<ul>
+<li>アップロードされたファイル名により加工したうえで表示する。</li>
+<li>表示するファイルごとに 1〜2 段の時系列グラフで表示する。</li>
+<li>ファイルを追加したら、時系列グラフを下に追加する。</li>
+<li>各グラフの縦軸は自動設定または任意の値を指定できる。アップロード時のデフォルトは自動設定。</li>
+<li>それぞれのグラフにプロットラインの太さを設定するプルダウンを置く。太さは 1〜10px。</li>
+<li>それぞれのグラフに、時系列グラフを削除するボタンを置く。</li>
+<li>マウスホイール操作はデータ表示セクション内のスクロールに用いる。グラフ内でのホイール操作も同様。</li>
+<li>グラフ内のドラッグ操作は、時間軸を左右に動かすことに用いる。</li>
+</ul>
+
+<h2>4. CSV ファイル</h2>
+<ul>
+<li>ファイル名は <code>robin22_</code> + データ種別 (gyro, compass, ppg, heart_rate, temperature, touch, device) + 日付 (YYYYMMDD) + 時刻 (HHMMSS) + <code>.csv</code>。</li>
+<li>CSV 内のタイムスタンプはそのまま用いない。データ数とタイムスタンプからサンプリングレートを求め、最初のタイムスタンプに積算した値を時刻情報として用いる。</li>
+<li><b>device</b>: 設定ファイルのため時系列グラフにしない。時系列グラフ枠の下に表示枠を置き、FW Version, BDA, L/R Position, Temperature Coefficient, Temperature Offset, column21 (PPG Cutoff), Proximity Sensor Control, Handover(Role-Swap) を抽出して表示する。</li>
+<li><b>gyro</b>: gyro (XYZ 3 軸) と accl (XYZ 3 軸) の 2 つの時系列グラフで表示する。
+  <ul>
+  <li>gyro は生データと積算値を切り替えられる。生データは 1.063/1000 倍して rad/s。積算値は生データを 1/25 した値を積算して rad。</li>
+  <li>accl は 1/8192 倍して g。</li>
+  </ul></li>
+<li><b>touch</b>: PH0/2 Useful と PH0/2 Diff を時系列データで表示する。Earbud Proximity State と Peer State は、発生箇所をマーカーで表示する。</li>
+<li><b>touch</b>の補足: これ以外のデータは表示しない。</li>
+<li><b>heart_rate</b>: Flags は表示しない。</li>
+<li><b>temperature</b>: temperature, VThm, Core Body を時系列データで表示し、それ以外は表示しない。タイトル部に coefficient を入れられる数値枠を置き、coefficient の先頭データを表示する。数値が変更されたら、Core Body を <code>VThm + (VThm - temperature) × coefficient</code> で算出しなおして更新する。</li>
+<li><b>compass</b>: スケールを 0.15 で換算し、単位は uT。</li>
+<li>上記で指定されていないファイルは、生データをそのまま表示する。</li>
+</ul>
+
+<h2>5. 実装上の解釈</h2>
+<ul>
+<li>積算値は、生データを 1.063/1000 倍した角速度 (rad/s) を 1/25 して積算する（単位 rad にするため、換算を含める解釈）。</li>
+<li>column21 は、ヘッダー行に名前のない 21 列目（値の例: <code>Normal (Fc 20Hz)</code>）とする。</li>
+<li>時刻の再構成は、サンプリングレート = (データ数 - 1) / (最後 - 最初のタイムスタンプ) とし、i 番目の時刻 = 最初のタイムスタンプ + i / サンプリングレート とする。</li>
+<li>touch は「Useful」「Diff」の2段にする。マーカーは、各状態列の値が変化した位置（先頭を含む）に表示する。Earbud Proximity State は上端の▼、Peer State は下端の▲。</li>
+<li>ファイル名が規定の形式でない場合は、ファイル名に含まれる種別名で判定し、判定できなければ生データをそのまま表示する。</li>
+</ul>
+</body>
+</html>

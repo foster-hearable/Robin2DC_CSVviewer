@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 foster-hearable
+     Licensed under the MIT License. See LICENSE for details. -->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>RN002-TW センサーデータビューア</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f2d3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="row">
+    <h1>RN002-TW センサーデータビューア</h1>
+    <label class="btn primary">CSVファイルをアップロード
+      <input type="file" id="file" accept=".csv" multiple hidden>
+    </label>
+    <span class="group">
+      <button id="zoomIn">拡大 ＋</button>
+      <button id="zoomOut">縮小 －</button>
+    </span>
+    <span id="rangeText"></span>
+  </div>
+  <div class="row">
+    <span class="lbl">表示位置</span>
+    <input type="range" id="nav" min="0" max="1000" value="0">
+  </div>
+  <div id="status"></div>
+</header>
+<div id="scroll">
+  <main id="panels"><p class="hint">CSVファイルをアップロードしてください（複数選択可）。グラフ内のドラッグで時間軸を移動できます。拡大・縮小はヘッダーのボタンで行い、全グラフの時間範囲は連動します。</p></main>
+  <section id="devices"></section>
+  <footer>For more information, see <a href="https://github.com/foster-hearable/Robin2DC_CSVviewer" target="_blank" rel="noopener">GitHub</a> !</footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
