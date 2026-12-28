@@ -150,7 +150,18 @@ function makeChart(group, spec, data){
   const ty = document.createElement('span'); ty.className = 'type';
   const setTy = () => { ty.textContent = `[${spec.title}] 単位: ${spec.unit || '-'}　${data.n.toLocaleString()}行　サンプリングレート: ${isNaN(data.rateHz) ? '-' : data.rateHz.toFixed(2) + ' Hz'}`; };
   setTy();
-  head.append(nm, ty);
+  // 並べ替え用のハンドル。グラフ内のドラッグは時間軸の移動に使うため、ハンドルからのみドラッグできる
+  const handle = document.createElement('span');
+  handle.className = 'handle'; handle.textContent = '⠿'; handle.title = 'ドラッグして並べ替え';
+  handle.draggable = true;
+  handle.addEventListener('dragstart', ev => {
+    dragPanel = el; el.classList.add('dragging');
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', group.file.name);
+    ev.dataTransfer.setDragImage(el, 20, 10);
+  });
+  handle.addEventListener('dragend', () => { el.classList.remove('dragging'); dragPanel = null; });
+  head.append(handle, nm, ty);
 
   if (spec.coef) { // temperature: coefficient 入力枠(Core Body を再計算)
     const lb = document.createElement('label'); lb.textContent = 'coefficient ';
@@ -315,7 +326,7 @@ function addFile(file, type, data){
       const ac = an.map(x => scaled(col(x), ACC_SCALE));
       const norm = new Float32Array(data.n); // ノルム = sqrt(X^2 + Y^2 + Z^2)
       for (let i = 0; i < data.n; i++) norm[i] = Math.sqrt(ac[0][i] ** 2 + ac[1][i] ** 2 + ac[2][i] ** 2);
-      const a = {title: 'accl', unit: 'g', names: ['Accl_X', 'Accl_Y', 'Accl_Z', 'Accl_Norm'], cols: [...ac, norm]};
+      const a = {title: 'accl', unit: 'g', names: ['Accl_X', 'Accl_Y', 'Accl_Z', 'Accl_Norm'], cols: [...ac, norm], initVisible: ['Accl_X', 'Accl_Y', 'Accl_Z']};
       specs = [g, a];
     }
   }
@@ -616,3 +627,18 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service Worker registration failed:', err));
   });
 }
+
+// ---- グラフの並べ替え (ドラッグアンドドロップ) ----
+let dragPanel = null;
+$('panels').addEventListener('dragover', ev => {
+  if (!dragPanel) return;
+  ev.preventDefault();
+  ev.dataTransfer.dropEffect = 'move';
+  const target = ev.target.closest && ev.target.closest('.panel');
+  if (!target || target === dragPanel || target.parentNode !== $('panels')) return;
+  const r = target.getBoundingClientRect();
+  const after = ev.clientY > r.top + r.height / 2;
+  const ref = after ? target.nextSibling : target;
+  if (ref !== dragPanel) $('panels').insertBefore(dragPanel, ref);
+});
+$('panels').addEventListener('drop', ev => { if (dragPanel) ev.preventDefault(); });

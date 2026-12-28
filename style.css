@@ -21,6 +21,8 @@ main{padding:10px 16px 40px}
 .hint{color:#666}
 .panel{background:#fff;border:1px solid #d5d8dd;border-radius:6px;margin-bottom:10px}
 .ph{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px 10px;border-bottom:1px solid #eee;font-size:12px}
+.ph .handle{cursor:grab;font-size:16px;color:#888;user-select:none;padding:0 2px}
+.panel.dragging{opacity:.4}
 .ph .name{font-weight:600;font-size:13px}
 .ph .type{color:#666}
 .ph input[type=number]{width:80px;font-size:12px}

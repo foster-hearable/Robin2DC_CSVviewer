@@ -4,7 +4,7 @@
  */
 'use strict';
 // アプリ本体(ファイル)を更新したら、index.html の表示バージョンと合わせて CACHE の名前も更新する
-const CACHE = 'robin2dc-viewer-v1.1';
+const CACHE = 'robin2dc-viewer-v1.2';
 const ASSETS = [
   './',
   './index.html',
