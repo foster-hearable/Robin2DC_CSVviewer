@@ -165,7 +165,7 @@ function makeChart(group, spec, data){
 
   if (spec.coef) { // temperature: coefficient 入力枠(Core Body を再計算)
     const lb = document.createElement('label'); lb.textContent = 'coefficient ';
-    const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any';
+    const inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.1'; // 0.1単位で増減
     inp.style.width = '70px'; inp.value = spec.coef.value;
     inp.oninput = () => {
       const v = parseFloat(inp.value);
