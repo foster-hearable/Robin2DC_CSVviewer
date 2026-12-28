@@ -3,8 +3,8 @@
  * Licensed under the MIT License. See LICENSE for details.
  */
 'use strict';
-// アプリ本体(ファイル)を更新したら CACHE のバージョンを上げる
-const CACHE = 'robin2dc-viewer-v1';
+// アプリ本体(ファイル)を更新したら、index.html の表示バージョンと合わせて CACHE の名前も更新する
+const CACHE = 'robin2dc-viewer-v1.0';
 const ASSETS = [
   './',
   './index.html',

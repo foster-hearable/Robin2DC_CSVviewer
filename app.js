@@ -127,12 +127,14 @@ async function loadCsv(file, type, onProgress){
   if (rest) handleLine(rest);
   numIdx = numIdx || [];
   // 時刻は、データ数とタイムスタンプから求めたサンプリングレートで最初のタイムスタンプに積算して再構成する
+  let rateHz = NaN;
   if (n > 1 && times[n - 1] > times[0]) {
     const t0 = times[0], rate = (n - 1) / (times[n - 1] - t0); // samples/ms
+    rateHz = rate * 1000;
     for (let i = 1; i < n; i++) times[i] = t0 + i / rate;
   }
   const names = numIdx.map(i => header[i]);
-  return {header, names, times: times.subarray(0, n), cols: cols.map(a => a.subarray(0, n)), n, rows, events};
+  return {header, names, times: times.subarray(0, n), cols: cols.map(a => a.subarray(0, n)), n, rows, events, rateHz};
 }
 
 // ---- パネル ----
@@ -146,7 +148,7 @@ function makeChart(group, spec, data){
   const head = document.createElement('div'); head.className = 'ph';
   const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = group.file.name;
   const ty = document.createElement('span'); ty.className = 'type';
-  const setTy = () => { ty.textContent = `[${spec.title}] 単位: ${spec.unit || '-'}　${data.n.toLocaleString()}行`; };
+  const setTy = () => { ty.textContent = `[${spec.title}] 単位: ${spec.unit || '-'}　${data.n.toLocaleString()}行　サンプリングレート: ${isNaN(data.rateHz) ? '-' : data.rateHz.toFixed(2) + ' Hz'}`; };
   setTy();
   head.append(nm, ty);
 
@@ -161,6 +163,19 @@ function makeChart(group, spec, data){
     lb.appendChild(inp); head.append(lb);
   }
 
+  if (spec.modes) { // touch: Useful / Diff の切り替え
+    const sel = document.createElement('select');
+    spec.modes.forEach((m, i) => sel.add(new Option(m.label, i)));
+    sel.onchange = () => {
+      const m = spec.modes[+sel.value];
+      spec.title = m.title;
+      p.data.names = m.names; p.data.cols = m.cols;
+      p.visible = new Set(m.names);
+      renderSeries(); setTy(); draw();
+    };
+    head.append(sel);
+  }
+
   if (spec.toggle) { // gyro 生データ/積算値の切り替え
     const sel = document.createElement('select');
     sel.innerHTML = '<option value="raw">生データ (rad/s)</option><option value="int">積算値 (rad)</option>';
@@ -169,15 +184,19 @@ function makeChart(group, spec, data){
   }
 
   const ser = document.createElement('span'); ser.className = 'series';
-  spec.names.forEach((name, k) => {
-    const lb = document.createElement('label');
-    const cb = document.createElement('input'); cb.type = 'checkbox';
-    cb.checked = !spec.initVisible || spec.initVisible.includes(name);
-    if (!cb.checked) p.visible.delete(name);
-    cb.onchange = () => { cb.checked ? p.visible.add(name) : p.visible.delete(name); draw(); };
-    const sw = document.createElement('span'); sw.textContent = '■'; sw.style.color = COLORS[k % COLORS.length];
-    lb.append(cb, sw, ' ' + name); ser.appendChild(lb);
-  });
+  const renderSeries = () => {
+    ser.textContent = '';
+    p.data.names.forEach((name, k) => {
+      const lb = document.createElement('label');
+      const cb = document.createElement('input'); cb.type = 'checkbox';
+      cb.checked = p.visible.has(name);
+      cb.onchange = () => { cb.checked ? p.visible.add(name) : p.visible.delete(name); draw(); };
+      const sw = document.createElement('span'); sw.textContent = '■'; sw.style.color = COLORS[k % COLORS.length];
+      lb.append(cb, sw, ' ' + name); ser.appendChild(lb);
+    });
+  };
+  if (spec.initVisible) p.visible = new Set(spec.names.filter(x => spec.initVisible.includes(x)));
+  renderSeries();
   head.appendChild(ser);
   if (spec.events) head.appendChild(eventLegend(spec));
 
@@ -293,7 +312,10 @@ function addFile(file, type, data){
           p.data.cols = mode === 'int' ? raw.map(a => integrated(a, GYRO_SCALE)) : raw.map(a => scaled(a, GYRO_SCALE));
           refresh(); draw();
         }};
-      const a = {title: 'accl', unit: 'g', names: ['Accl_X', 'Accl_Y', 'Accl_Z'], cols: an.map(x => scaled(col(x), ACC_SCALE))};
+      const ac = an.map(x => scaled(col(x), ACC_SCALE));
+      const norm = new Float32Array(data.n); // ノルム = sqrt(X^2 + Y^2 + Z^2)
+      for (let i = 0; i < data.n; i++) norm[i] = Math.sqrt(ac[0][i] ** 2 + ac[1][i] ** 2 + ac[2][i] ** 2);
+      const a = {title: 'accl', unit: 'g', names: ['Accl_X', 'Accl_Y', 'Accl_Z', 'Accl_Norm'], cols: [...ac, norm]};
       specs = [g, a];
     }
   }
@@ -304,8 +326,17 @@ function addFile(file, type, data){
       const found = labels.map(l => [l, find(l)]).filter(([, c]) => c);
       return {title, unit: '', names: found.map(([l]) => l), cols: found.map(([, c]) => col(c)), events: data.events};
     };
-    specs = [mk('touch: Useful', ['PH2 Useful', 'PH0 Useful']), mk('touch: Diff', ['PH2 Diff', 'PH0 Diff'])]
-      .filter(sp => sp.names.length);
+    // 1段で、タイトル行のプルダウンにより Useful / Diff を切り替える
+    const useful = mk('touch: Useful', ['PH2 Useful', 'PH0 Useful']);
+    const diff = mk('touch: Diff', ['PH2 Diff', 'PH0 Diff']);
+    const modes = [
+      {label: 'Useful', title: useful.title, names: useful.names, cols: useful.cols},
+      {label: 'Diff', title: diff.title, names: diff.names, cols: diff.cols},
+    ].filter(m => m.names.length);
+    if (modes.length) {
+      specs = [{title: modes[0].title, unit: '', names: modes[0].names, cols: modes[0].cols,
+                events: data.events, modes}];
+    }
   }
   if (type.key === 'temperature') {
     const tn = ['Temperature', 'VThm', 'Core Body', 'coefficient'];
